@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Impossible Solution</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #000; color: #0f0; font-family: monospace; }
+    #ui {
+      position: absolute; top: 20px; left: 20px; z-index: 10;
+      background: rgba(0, 0, 0, 0.8); padding: 20px; border: 1px solid #0f0;
+      border-radius: 8px; width: 350px; box-shadow: 0 0 15px rgba(0, 255, 0, 0.2);
+    }
+    textarea {
+      width: 100%; height: 80px; background: #111; color: #0f0;
+      border: 1px solid #333; margin-bottom: 10px; font-family: inherit;
+    }
+    button {
+      background: #0f0; color: #000; border: none; padding: 10px;
+      cursor: pointer; font-weight: bold; width: 100%;
+    }
+    button:hover { background: #fff; }
+    #output { margin-top: 15px; font-size: 14px; white-space: pre-wrap; line-height: 1.4; }
+    canvas { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 1; }
+  </style>
+</head>
+<body>
+
+  <div id="ui">
+    <h3>Turing's Static Analyzer</h3>
+    <textarea id="code" placeholder="function test() { while(true) {} }"></textarea>
+    <button id="analyze">Prove Halting Problem</button>
+    <div id="output">System Ready. Awaiting undecidable logic...</div>
+  </div>
+
+  <canvas id="glcanvas"></canvas>
+
+  <script>
+    // --- 1. The Halting Problem "Solver" ---
+    document.getElementById('analyze').addEventListener('click', () => {
+      const code = document.getElementById('code').value;
+      const out = document.getElementById('output');
+      
+      out.style.color = "#ff3333";
+      out.innerText = "Analyzing control flow graph...\nConstructing Turing Machine tape...\n";
+      
+      setTimeout(() => {
+        out.innerText += "\nERROR 404: ALAN TURING NOT FOUND.\n";
+        out.innerText += "Proof: If this analyzer could determine if a function halts, you could feed it a paradox function that loops if we say it halts, and halts if we say it loops.\n\nResult: UNDECIDABLE (Turing, 1936). Nice try though.";
+      }, 800);
+    });
+
+    // --- 2. Navier-Stokes WebGL "Analytical" Bluff ---
+    const canvas = document.getElementById('glcanvas');
+    const gl = canvas.getContext('webgl');
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const vsSource = `
+      attribute vec4 aVertexPosition;
+      void main() { gl_Position = aVertexPosition; }
+    `;
+
+    // Fractal Brownian Motion / Domain Warping to simulate fluid turbulence mathematically
+    const fsSource = `
+      precision highp float;
+      uniform vec2 u_resolution;
+      uniform float u_time;
+
+      float random (in vec2 st) { return fract(sin(dot(st.xy, vec2(12.9898,78.233))) * 43758.5453123); }
+
+      float noise(in vec2 st) {
+          vec2 i = floor(st); vec2 f = fract(st);
+          float a = random(i); float b = random(i + vec2(1.0, 0.0));
+          float c = random(i + vec2(0.0, 1.0)); float d = random(i + vec2(1.0, 1.0));
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
+      }
+
+      #define OCTAVES 6
+      float fbm(in vec2 st) {
+          float value = 0.0; float amplitude = 0.5; vec2 shift = vec2(100.0);
+          mat2 rot = mat2(cos(0.5), sin(0.5), -sin(0.5), cos(0.50));
+          for (int i = 0; i < OCTAVES; i++) {
+              value += amplitude * noise(st);
+              st = rot * st * 2.0 + shift;
+              amplitude *= 0.5;
+          }
+          return value;
+      }
+
+      void main() {
+          vec2 st = gl_FragCoord.xy / u_resolution.xy;
+          st.x *= u_resolution.x / u_resolution.y;
+          
+          vec2 q = vec2(0.);
+          q.x = fbm( st + 0.00*u_time);
+          q.y = fbm( st + vec2(1.0));
+
+          vec2 r = vec2(0.);
+          r.x = fbm( st + 1.0*q + vec2(1.7,9.2)+ 0.15*u_time );
+          r.y = fbm( st + 1.0*q + vec2(8.3,2.8)+ 0.126*u_time);
+
+          float f = fbm(st+r);
+          vec3 color = mix(vec3(0.0, 0.1, 0.3), vec3(0.1, 0.6, 0.8), clamp((f*f)*4.0,0.0,1.0));
+          color = mix(color, vec3(0.0, 0.9, 1.0), clamp(length(q),0.0,1.0));
+          color = mix(color, vec3(1.0, 1.0, 1.0), clamp(length(r.x),0.0,1.0));
+
+          gl_FragColor = vec4((f*f*f+.6*f*f+.5*f)*color,1.);
+      }
+    `;
+
+    function createShader(gl, type, source) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      return shader;
+    }
+
+    const shaderProgram = gl.createProgram();
+    gl.attachShader(shaderProgram, createShader(gl, gl.VERTEX_SHADER, vsSource));
+    gl.attachShader(shaderProgram, createShader(gl, gl.FRAGMENT_SHADER, fsSource));
+    gl.linkProgram(shaderProgram);
+    gl.useProgram(shaderProgram);
+
+    const positionBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+
+    const positionLocation = gl.getAttribLocation(shaderProgram, "aVertexPosition");
+    gl.enableVertexAttribArray(positionLocation);
+    gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
+
+    const timeLoc = gl.getUniformLocation(shaderProgram, "u_time");
+    const resLoc = gl.getUniformLocation(shaderProgram, "u_resolution");
+
+    function render(time) {
+      gl.uniform1f(timeLoc, time * 0.001);
+      gl.uniform2f(resLoc, canvas.width, canvas.height);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      requestAnimationFrame(render);
+    }
+    
+    window.addEventListener('resize', () => {
+      canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    });
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

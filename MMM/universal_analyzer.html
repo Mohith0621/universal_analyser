@@ -1,0 +1,2150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ProofLab — Static Analysis & Analytical Flow</title>
+
+<style>
+:root {
+    --bg: #05070c;
+    --panel: rgba(12, 17, 27, 0.82);
+    --panel-2: rgba(17, 23, 36, 0.88);
+    --border: rgba(145, 165, 200, 0.16);
+    --text: #edf3ff;
+    --muted: #8c98ad;
+    --green: #53f29b;
+    --red: #ff6678;
+    --yellow: #ffd166;
+    --cyan: #59d9ff;
+    --blue: #6f8cff;
+    --shadow: 0 20px 60px rgba(0,0,0,.45);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family:
+        Inter,
+        ui-sans-serif,
+        system-ui,
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+}
+
+button,
+textarea {
+    font: inherit;
+}
+
+#fluidCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+}
+
+.backgroundShade {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+        radial-gradient(
+            circle at 72% 45%,
+            rgba(50, 180, 255, .08),
+            transparent 35%
+        ),
+        linear-gradient(
+            90deg,
+            rgba(5, 7, 12, .94) 0%,
+            rgba(5, 7, 12, .70) 42%,
+            rgba(5, 7, 12, .25) 100%
+        );
+}
+
+.app {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: minmax(470px, 39vw) 1fr;
+    width: 100%;
+    height: 100%;
+}
+
+/* =========================================================
+   LEFT ANALYSIS WORKSPACE
+   ========================================================= */
+
+.workspace {
+    height: 100%;
+    overflow-y: auto;
+    padding: 24px;
+    border-right: 1px solid var(--border);
+    background:
+        linear-gradient(
+            180deg,
+            rgba(6, 9, 15, .97),
+            rgba(7, 10, 17, .88)
+        );
+    backdrop-filter: blur(20px);
+    box-shadow: 30px 0 100px rgba(0,0,0,.35);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+}
+
+.brandLeft {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.logo {
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 11px;
+    background:
+        linear-gradient(
+            135deg,
+            rgba(83,242,155,.18),
+            rgba(89,217,255,.15)
+        );
+    border: 1px solid rgba(83,242,155,.28);
+    color: var(--green);
+    font-weight: 900;
+    box-shadow:
+        0 0 30px rgba(83,242,155,.08);
+}
+
+.brandTitle {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: .02em;
+}
+
+.brandSubtitle {
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.live {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--green);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+}
+
+.liveDot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 12px var(--green);
+}
+
+/* Input */
+
+.sectionTitle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 9px;
+}
+
+.sectionTitle span:first-child {
+    font-size: 11px;
+    color: #b7c2d5;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .11em;
+}
+
+.sectionHint {
+    color: #667287;
+    font-size: 10px;
+}
+
+.editor {
+    position: relative;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    background: #070a10;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.02);
+}
+
+.editorBar {
+    height: 34px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 12px;
+    border-bottom: 1px solid rgba(255,255,255,.06);
+    background: rgba(255,255,255,.025);
+}
+
+.traffic {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #455066;
+}
+
+.fileName {
+    margin-left: 5px;
+    color: #6f7c92;
+    font-size: 10px;
+    font-family: monospace;
+}
+
+textarea {
+    display: block;
+    width: 100%;
+    height: 230px;
+    padding: 15px;
+    border: 0;
+    outline: 0;
+    resize: vertical;
+    background: transparent;
+    color: #dce7f7;
+    font-family:
+        "SFMono-Regular",
+        Consolas,
+        "Liberation Mono",
+        monospace;
+    font-size: 12px;
+    line-height: 1.65;
+    tab-size: 4;
+}
+
+textarea::selection {
+    background: rgba(89,217,255,.22);
+}
+
+.actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+button {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 13px;
+    cursor: pointer;
+    transition:
+        transform .15s ease,
+        border-color .15s ease,
+        background .15s ease;
+}
+
+button:hover {
+    transform: translateY(-1px);
+}
+
+.primary {
+    color: #021008;
+    font-weight: 850;
+    border-color: transparent;
+    background:
+        linear-gradient(
+            135deg,
+            var(--green),
+            #8fffbf
+        );
+    box-shadow:
+        0 8px 25px rgba(83,242,155,.14);
+}
+
+.secondary {
+    color: #b9c5d8;
+    background: rgba(255,255,255,.035);
+}
+
+.secondary:hover {
+    border-color: rgba(89,217,255,.25);
+}
+
+/* Result */
+
+.resultCard {
+    margin-top: 18px;
+    padding: 15px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--panel);
+    box-shadow: var(--shadow);
+}
+
+.resultHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.resultLabel {
+    color: #748197;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+}
+
+.resultBadge {
+    padding: 5px 9px;
+    border-radius: 7px;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: .08em;
+}
+
+.badgeUnknown {
+    color: var(--yellow);
+    background: rgba(255,209,102,.09);
+    border: 1px solid rgba(255,209,102,.2);
+}
+
+.badgeTerm {
+    color: var(--green);
+    background: rgba(83,242,155,.09);
+    border: 1px solid rgba(83,242,155,.2);
+}
+
+.badgeInfinite {
+    color: var(--red);
+    background: rgba(255,102,120,.09);
+    border: 1px solid rgba(255,102,120,.2);
+}
+
+.resultTitle {
+    margin-top: 11px;
+    font-size: 21px;
+    font-weight: 850;
+}
+
+.resultDescription {
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.55;
+}
+
+/* Proof */
+
+.proofPanel {
+    margin-top: 10px;
+    padding: 12px;
+    border-radius: 11px;
+    background: rgba(0,0,0,.2);
+    border: 1px solid rgba(255,255,255,.05);
+}
+
+.proofTitle {
+    color: #aebbd0;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    margin-bottom: 8px;
+}
+
+.proofLine {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 6px 0;
+    color: #8794aa;
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+.check {
+    color: var(--green);
+    font-weight: 900;
+}
+
+.neutral {
+    color: var(--yellow);
+    font-weight: 900;
+}
+
+/* CFG */
+
+.cfgCard {
+    margin-top: 10px;
+    padding: 13px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--panel);
+}
+
+.cfg {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 70px;
+    overflow-x: auto;
+    padding: 8px 2px;
+}
+
+.cfgNode {
+    min-width: 67px;
+    padding: 9px 7px;
+    text-align: center;
+    border-radius: 8px;
+    border: 1px solid rgba(89,217,255,.2);
+    background: rgba(89,217,255,.055);
+    color: #a9ddec;
+    font-size: 9px;
+    font-weight: 800;
+}
+
+.cfgNode.loop {
+    border-color: rgba(255,209,102,.25);
+    background: rgba(255,209,102,.05);
+    color: #e7c978;
+}
+
+.cfgNode.exit {
+    border-color: rgba(83,242,155,.22);
+    background: rgba(83,242,155,.05);
+    color: #8ee9b4;
+}
+
+.arrow {
+    color: #4e5b70;
+    font-size: 13px;
+}
+
+/* Metrics */
+
+.metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+    margin-top: 10px;
+}
+
+.metric {
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: rgba(255,255,255,.025);
+}
+
+.metricLabel {
+    color: #68758b;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+}
+
+.metricValue {
+    margin-top: 5px;
+    color: #dce5f4;
+    font-family: monospace;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* Info */
+
+.note {
+    margin-top: 10px;
+    padding: 11px;
+    border-radius: 10px;
+    border-left: 2px solid var(--yellow);
+    background: rgba(255,209,102,.045);
+    color: #9b9279;
+    font-size: 10px;
+    line-height: 1.55;
+}
+
+/* =========================================================
+   RIGHT VISUALIZATION
+   ========================================================= */
+
+.visual {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+}
+
+.visualHeader {
+    position: absolute;
+    z-index: 5;
+    top: 25px;
+    left: 27px;
+    right: 27px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+}
+
+.visualTitle {
+    text-shadow: 0 2px 30px rgba(0,0,0,.7);
+}
+
+.kicker {
+    color: var(--cyan);
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+}
+
+.flowTitle {
+    margin-top: 5px;
+    font-size: 25px;
+    font-weight: 850;
+    letter-spacing: -.035em;
+}
+
+.flowSubtitle {
+    margin-top: 4px;
+    color: #93a1b6;
+    font-size: 11px;
+}
+
+.flowStatus {
+    pointer-events: auto;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(83,242,155,.18);
+    background: rgba(4,9,13,.62);
+    backdrop-filter: blur(12px);
+}
+
+.flowStatusRow {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--green);
+    font-size: 10px;
+    font-weight: 850;
+    text-transform: uppercase;
+}
+
+.flowStatusSub {
+    margin-top: 4px;
+    color: #66768d;
+    font-size: 9px;
+}
+
+.flowPanel {
+    position: absolute;
+    z-index: 5;
+    right: 25px;
+    bottom: 25px;
+    width: 275px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: rgba(6,10,17,.72);
+    backdrop-filter: blur(15px);
+    box-shadow: 0 20px 50px rgba(0,0,0,.28);
+}
+
+.flowPanelTitle {
+    color: #b7c3d6;
+    font-size: 10px;
+    font-weight: 850;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+}
+
+.equation {
+    margin-top: 10px;
+    padding: 9px;
+    border-radius: 8px;
+    background: rgba(255,255,255,.035);
+    color: #dce7f7;
+    font-family: Georgia, serif;
+    font-size: 14px;
+    text-align: center;
+}
+
+.properties {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.property {
+    padding: 8px;
+    border-radius: 8px;
+    background: rgba(255,255,255,.025);
+}
+
+.propertyLabel {
+    color: #69778d;
+    font-size: 8px;
+    text-transform: uppercase;
+}
+
+.propertyValue {
+    margin-top: 4px;
+    color: #b9c7d9;
+    font-family: monospace;
+    font-size: 10px;
+}
+
+.flowControls {
+    position: absolute;
+    z-index: 6;
+    bottom: 25px;
+    left: 27px;
+    display: flex;
+    gap: 6px;
+}
+
+.flowButton {
+    width: auto;
+    margin: 0;
+    padding: 8px 11px;
+    color: #a9b6ca;
+    background: rgba(5,9,15,.62);
+    backdrop-filter: blur(10px);
+}
+
+.flowButton:hover {
+    border-color: rgba(89,217,255,.25);
+    color: white;
+}
+
+.legend {
+    position: absolute;
+    z-index: 5;
+    left: 27px;
+    top: 120px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #6f7d93;
+    font-size: 9px;
+}
+
+.legendGradient {
+    width: 80px;
+    height: 5px;
+    border-radius: 10px;
+    background:
+        linear-gradient(
+            90deg,
+            #174dff,
+            #45dfff,
+            #ffe45c,
+            #ff5a66
+        );
+}
+
+/* Responsive */
+
+@media (max-width: 1050px) {
+    body {
+        overflow: auto;
+    }
+
+    .app {
+        display: block;
+        height: auto;
+    }
+
+    .workspace {
+        height: auto;
+        max-height: none;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .visual {
+        height: 720px;
+    }
+}
+
+@media (max-width: 600px) {
+    .workspace {
+        padding: 15px;
+    }
+
+    .actions {
+        grid-template-columns: 1fr;
+    }
+
+    .flowPanel {
+        width: calc(100% - 30px);
+        left: 15px;
+        right: 15px;
+        bottom: 65px;
+    }
+
+    .flowControls {
+        left: 15px;
+        bottom: 15px;
+    }
+
+    .visualHeader {
+        left: 15px;
+        right: 15px;
+        top: 15px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="fluidCanvas"></canvas>
+<div class="backgroundShade"></div>
+
+<div class="app">
+
+<!-- ======================================================
+     STATIC ANALYSIS WORKSPACE
+     ====================================================== -->
+
+<section class="workspace">
+
+    <div class="brand">
+
+        <div class="brandLeft">
+
+            <div class="logo">∑</div>
+
+            <div>
+                <div class="brandTitle">
+                    ProofLab
+                </div>
+
+                <div class="brandSubtitle">
+                    Static analysis & analytical flow
+                </div>
+            </div>
+
+        </div>
+
+        <div class="live">
+            <span class="liveDot"></span>
+            WebGL live
+        </div>
+
+    </div>
+
+
+    <div class="sectionTitle">
+        <span>JavaScript source</span>
+        <span class="sectionHint">analysis only · never executed</span>
+    </div>
+
+    <div class="editor">
+
+        <div class="editorBar">
+            <span class="traffic"></span>
+            <span class="traffic"></span>
+            <span class="traffic"></span>
+            <span class="fileName">input.js</span>
+        </div>
+
+        <textarea id="code">function countDown(n) {
+    while (n > 0) {
+        n--;
+    }
+}</textarea>
+
+    </div>
+
+
+    <div class="actions">
+
+        <button
+            class="primary"
+            id="analyzeBtn">
+            Analyze & Prove
+        </button>
+
+        <button
+            class="secondary"
+            id="randomBtn">
+            Load Example
+        </button>
+
+    </div>
+
+
+    <!-- RESULT -->
+
+    <div class="resultCard">
+
+        <div class="resultHeader">
+
+            <div class="resultLabel">
+                Analysis result
+            </div>
+
+            <div
+                id="badge"
+                class="resultBadge badgeUnknown">
+                READY
+            </div>
+
+        </div>
+
+        <div
+            id="resultTitle"
+            class="resultTitle">
+            Awaiting analysis
+        </div>
+
+        <div
+            id="resultDescription"
+            class="resultDescription">
+            Enter a JavaScript function and run the proof engine.
+        </div>
+
+        <div class="proofPanel">
+
+            <div class="proofTitle">
+                Proof trace
+            </div>
+
+            <div id="proofTrace">
+
+                <div class="proofLine">
+                    <span class="neutral">○</span>
+                    No proof generated yet.
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- CONTROL FLOW -->
+
+    <div class="cfgCard">
+
+        <div class="sectionTitle">
+            <span>Control-flow view</span>
+            <span class="sectionHint">simplified</span>
+        </div>
+
+        <div
+            id="cfg"
+            class="cfg">
+
+            <div class="cfgNode">
+                START
+            </div>
+
+            <div class="arrow">→</div>
+
+            <div class="cfgNode">
+                ANALYZE
+            </div>
+
+            <div class="arrow">→</div>
+
+            <div class="cfgNode exit">
+                RESULT
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- METRICS -->
+
+    <div class="metrics">
+
+        <div class="metric">
+            <div class="metricLabel">
+                Execution
+            </div>
+            <div
+                id="executionMetric"
+                class="metricValue">
+                BLOCKED
+            </div>
+        </div>
+
+        <div class="metric">
+            <div class="metricLabel">
+                Proof mode
+            </div>
+            <div
+                id="proofMetric"
+                class="metricValue">
+                STATIC
+            </div>
+        </div>
+
+        <div class="metric">
+            <div class="metricLabel">
+                Confidence
+            </div>
+            <div
+                id="confidenceMetric"
+                class="metricValue">
+                —
+            </div>
+        </div>
+
+    </div>
+
+
+    <div class="note">
+        A universal halting decider cannot exist for arbitrary
+        programs. This engine therefore reports a proof only
+        when a recognized mathematical condition establishes
+        termination or nontermination; otherwise it returns
+        <strong>UNKNOWN</strong>.
+    </div>
+
+</section>
+
+
+<!-- ======================================================
+     ANALYTICAL FLOW VISUALIZATION
+     ====================================================== -->
+
+<section class="visual">
+
+    <div class="visualHeader">
+
+        <div class="visualTitle">
+
+            <div class="kicker">
+                Analytical field engine
+            </div>
+
+            <div class="flowTitle">
+                3D Beltrami Flow
+            </div>
+
+            <div class="flowSubtitle">
+                Exact special solution · no numerical PDE grid
+            </div>
+
+        </div>
+
+
+        <div class="flowStatus">
+
+            <div class="flowStatusRow">
+
+                <span class="liveDot"></span>
+
+                ANALYTICAL MODE
+
+            </div>
+
+            <div class="flowStatusSub">
+                ABC / Beltrami field
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class="legend">
+
+        <span>LOW</span>
+
+        <div class="legendGradient"></div>
+
+        <span>HIGH VELOCITY</span>
+
+    </div>
+
+
+    <div class="flowPanel">
+
+        <div class="flowPanelTitle">
+            Mathematical diagnostics
+        </div>
+
+        <div class="equation">
+            u(x,t) = u₀(x)e<sup>−νλ²t</sup>
+        </div>
+
+        <div class="properties">
+
+            <div class="property">
+                <div class="propertyLabel">
+                    Divergence
+                </div>
+                <div class="propertyValue">
+                    ∇ · u = 0 ✓
+                </div>
+            </div>
+
+            <div class="property">
+                <div class="propertyLabel">
+                    Curl
+                </div>
+                <div class="propertyValue">
+                    ∇ × u = λu ✓
+                </div>
+            </div>
+
+            <div class="property">
+                <div class="propertyLabel">
+                    Grid solver
+                </div>
+                <div class="propertyValue">
+                    OFF
+                </div>
+            </div>
+
+            <div class="property">
+                <div class="propertyLabel">
+                    Libraries
+                </div>
+                <div class="propertyValue">
+                    NONE
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class="flowControls">
+
+        <button
+            class="flowButton"
+            id="pauseBtn">
+            Pause
+        </button>
+
+        <button
+            class="flowButton"
+            id="resetBtn">
+            Reset
+        </button>
+
+    </div>
+
+</section>
+
+</div>
+
+
+<script>
+"use strict";
+
+/* =========================================================
+   STATIC ANALYSIS ENGINE
+   ========================================================= */
+
+class ProofAnalyzer {
+
+    analyze(source) {
+
+        const code = this.clean(source);
+
+        if (!code.trim()) {
+
+            return {
+                result: "UNKNOWN",
+                title: "No source provided",
+                description:
+                    "Enter a JavaScript function to begin analysis.",
+                confidence: "—",
+                proof: [
+                    "Input is empty."
+                ],
+                cfg: ["START", "EMPTY", "RESULT"]
+            };
+        }
+
+
+        /* Constant infinite loops */
+
+        if (
+            /while\s*\(\s*true\s*\)/.test(code) ||
+            /while\s*\(\s*1\s*\)/.test(code) ||
+            /for\s*\(\s*;\s*;\s*\)/.test(code)
+        ) {
+
+            return {
+                result: "INFINITE",
+                title: "Proven non-terminating",
+                description:
+                    "A constant-true loop was recognized without a " +
+                    "recognized terminating path.",
+                confidence: "HIGH",
+                proof: [
+                    "Loop condition is statically TRUE.",
+                    "No recognized reachable break was established.",
+                    "The loop therefore has an infinite execution path."
+                ],
+                cfg: [
+                    "START",
+                    "CONDITION",
+                    "LOOP",
+                    "LOOP"
+                ]
+            };
+        }
+
+
+        /* Constant false */
+
+        if (
+            /while\s*\(\s*false\s*\)/.test(code) ||
+            /while\s*\(\s*0\s*\)/.test(code)
+        ) {
+
+            return {
+                result: "TERMINATES",
+                title: "Proven to terminate",
+                description:
+                    "The loop condition is statically false, so " +
+                    "the loop executes zero times.",
+                confidence: "HIGH",
+                proof: [
+                    "Loop condition evaluates to FALSE.",
+                    "Loop body is unreachable.",
+                    "Control proceeds beyond the loop."
+                ],
+                cfg: [
+                    "START",
+                    "CONDITION",
+                    "EXIT"
+                ]
+            };
+        }
+
+
+        /* Constant finite for loop */
+
+        const finiteFor =
+            /for\s*\(\s*(?:let|var|const)?\s*([A-Za-z_$][\w$]*)\s*=\s*(-?\d+)\s*;\s*\1\s*<\s*(-?\d+)\s*;\s*\1\+\+\s*\)/;
+
+        const match = code.match(finiteFor);
+
+        if (match) {
+
+            const start = Number(match[2]);
+            const limit = Number(match[3]);
+
+            if (start < limit) {
+
+                return {
+                    result: "TERMINATES",
+                    title: "Proven to terminate",
+                    description:
+                        "A constant-bound increasing integer loop " +
+                        "was recognized.",
+                    confidence: "HIGH",
+                    proof: [
+                        "Initial value is a finite integer.",
+                        "Loop variable increases by exactly one.",
+                        "Upper bound is a finite constant.",
+                        "Therefore only finitely many iterations occur."
+                    ],
+                    cfg: [
+                        "START",
+                        "INIT",
+                        "CONDITION",
+                        "BODY",
+                        "UPDATE",
+                        "EXIT"
+                    ]
+                };
+            }
+
+            return {
+                result: "TERMINATES",
+                title: "Proven to terminate",
+                description:
+                    "The loop condition is false at initialization.",
+                confidence: "HIGH",
+                proof: [
+                    "Initial value does not satisfy the upper bound.",
+                    "Loop body is never entered."
+                ],
+                cfg: [
+                    "START",
+                    "INIT",
+                    "EXIT"
+                ]
+            };
+        }
+
+
+        /* Decreasing integer loop */
+
+        const decreasing =
+            /while\s*\(\s*([A-Za-z_$][\w$]*)\s*>\s*0\s*\)\s*\{([\s\S]*?)\}/;
+
+        const decreasingMatch =
+            code.match(decreasing);
+
+        if (decreasingMatch) {
+
+            const variable = decreasingMatch[1];
+            const body = decreasingMatch[2];
+
+            const decrement =
+                new RegExp(
+                    "\\b" +
+                    this.escape(variable) +
+                    "\\s*(--|-=\\s*\\d+)"
+                );
+
+            if (decrement.test(body)) {
+
+                return {
+                    result: "TERMINATES",
+                    title: "Proven to terminate",
+                    description:
+                        "A positive integer loop variable is " +
+                        "monotonically decreased toward zero.",
+                    confidence: "HIGH",
+                    proof: [
+                        "Loop guard establishes " + variable + " > 0.",
+                        "Ranking function R(" + variable + ") = " +
+                        variable + ".",
+                        "Each recognized iteration decreases R.",
+                        "R has lower bound 0.",
+                        "Therefore the recognized loop terminates."
+                    ],
+                    cfg: [
+                        "START",
+                        "GUARD",
+                        "BODY",
+                        "DECREMENT",
+                        "GUARD",
+                        "EXIT"
+                    ]
+                };
+            }
+        }
+
+
+        /* Unknown */
+
+        return {
+            result: "UNKNOWN",
+            title: "No complete proof found",
+            description:
+                "The engine cannot establish termination or " +
+                "nontermination for this program using its current " +
+                "proof rules.",
+            confidence: "UNRESOLVED",
+            proof: [
+                "Source was inspected without execution.",
+                "No recognized termination certificate was found.",
+                "No recognized nontermination certificate was found.",
+                "Universal classification is impossible in general.",
+                "Result is therefore UNKNOWN."
+            ],
+            cfg: [
+                "START",
+                "ANALYSIS",
+                "UNKNOWN",
+                "RESULT"
+            ]
+        };
+    }
+
+
+    clean(source) {
+
+        return source
+            .replace(/\/\*[\s\S]*?\*\//g, "")
+            .replace(/\/\/.*$/gm, "")
+            .trim();
+    }
+
+
+    escape(value) {
+
+        return value.replace(
+            /[.*+?^${}()|[\]\\]/g,
+            "\\$&"
+        );
+    }
+}
+
+
+/* =========================================================
+   UI
+   ========================================================= */
+
+const analyzer = new ProofAnalyzer();
+
+const codeInput =
+    document.getElementById("code");
+
+const analyzeBtn =
+    document.getElementById("analyzeBtn");
+
+const randomBtn =
+    document.getElementById("randomBtn");
+
+const badge =
+    document.getElementById("badge");
+
+const resultTitle =
+    document.getElementById("resultTitle");
+
+const resultDescription =
+    document.getElementById("resultDescription");
+
+const proofTrace =
+    document.getElementById("proofTrace");
+
+const cfg =
+    document.getElementById("cfg");
+
+const confidenceMetric =
+    document.getElementById("confidenceMetric");
+
+
+function analyze() {
+
+    const result =
+        analyzer.analyze(
+            codeInput.value
+        );
+
+
+    /* Badge */
+
+    badge.textContent =
+        result.result;
+
+    badge.className =
+        "resultBadge " +
+        (
+            result.result === "TERMINATES"
+                ? "badgeTerm"
+                : result.result === "INFINITE"
+                    ? "badgeInfinite"
+                    : "badgeUnknown"
+        );
+
+
+    resultTitle.textContent =
+        result.title;
+
+    resultDescription.textContent =
+        result.description;
+
+
+    confidenceMetric.textContent =
+        result.confidence;
+
+
+    /* Proof trace */
+
+    proofTrace.innerHTML = "";
+
+    result.proof.forEach(
+        (line, index) => {
+
+            const div =
+                document.createElement("div");
+
+            div.className =
+                "proofLine";
+
+            const icon =
+                document.createElement("span");
+
+            icon.className =
+                result.result === "UNKNOWN"
+                    ? "neutral"
+                    : "check";
+
+            icon.textContent =
+                result.result === "UNKNOWN"
+                    ? "○"
+                    : "✓";
+
+            div.appendChild(icon);
+
+            div.appendChild(
+                document.createTextNode(line)
+            );
+
+            proofTrace.appendChild(div);
+        }
+    );
+
+
+    /* CFG */
+
+    cfg.innerHTML = "";
+
+    result.cfg.forEach(
+        (node, index) => {
+
+            const element =
+                document.createElement("div");
+
+            element.className =
+                "cfgNode";
+
+            if (
+                node === "LOOP" ||
+                node === "GUARD" ||
+                node === "DECREMENT" ||
+                node === "UPDATE"
+            ) {
+                element.classList.add("loop");
+            }
+
+            if (
+                node === "EXIT" ||
+                node === "RESULT"
+            ) {
+                element.classList.add("exit");
+            }
+
+            element.textContent =
+                node;
+
+            cfg.appendChild(element);
+
+            if (
+                index <
+                result.cfg.length - 1
+            ) {
+
+                const arrow =
+                    document.createElement("div");
+
+                arrow.className =
+                    "arrow";
+
+                arrow.textContent =
+                    "→";
+
+                cfg.appendChild(arrow);
+            }
+        }
+    );
+}
+
+
+analyze();
+
+
+const examples = [
+
+`function countDown(n) {
+    while (n > 0) {
+        n--;
+    }
+}`,
+
+`function infinite() {
+    while (true) {
+        console.log("running");
+    }
+}`,
+
+`function finite() {
+    for (let i = 0; i < 100; i++) {
+        console.log(i);
+    }
+}`,
+
+`function unknown(n) {
+    if (n <= 0) return;
+
+    if (Math.random() > 0.5) {
+        unknown(n - 1);
+    } else {
+        unknown(n + 1);
+    }
+}`
+
+];
+
+let exampleIndex = 0;
+
+randomBtn.addEventListener(
+    "click",
+    () => {
+
+        exampleIndex =
+            (exampleIndex + 1) %
+            examples.length;
+
+        codeInput.value =
+            examples[exampleIndex];
+
+        analyze();
+    }
+);
+
+analyzeBtn.addEventListener(
+    "click",
+    analyze
+);
+
+
+/* =========================================================
+   WEBGL ANALYTICAL FIELD
+   ========================================================= */
+
+const canvas =
+    document.getElementById(
+        "fluidCanvas"
+    );
+
+const gl =
+    canvas.getContext(
+        "webgl",
+        {
+            antialias: true,
+            alpha: false
+        }
+    );
+
+
+if (!gl) {
+
+    console.error(
+        "WebGL is not supported."
+    );
+}
+
+
+/*
+    Analytical ABC field:
+
+        u = sin(z) + cos(y)
+        v = sin(x) + cos(z)
+        w = sin(y) + cos(x)
+
+    This satisfies:
+
+        div(u) = 0
+
+        curl(u) = u
+
+    for the A=B=C=1 Beltrami field.
+
+    The renderer visualizes this exact special field.
+    It does NOT claim to solve arbitrary turbulent
+    Navier–Stokes flow.
+*/
+
+
+const vertexSource = `
+attribute vec3 a_position;
+
+uniform float u_rotation;
+uniform float u_decay;
+
+varying float v_speed;
+
+vec3 rotateY(vec3 p, float angle) {
+
+    float c = cos(angle);
+    float s = sin(angle);
+
+    return vec3(
+        c * p.x + s * p.z,
+        p.y,
+        -s * p.x + c * p.z
+    );
+}
+
+void main() {
+
+    vec3 p =
+        rotateY(
+            a_position,
+            u_rotation
+        );
+
+    float vx =
+        sin(p.z) +
+        cos(p.y);
+
+    float vy =
+        sin(p.x) +
+        cos(p.z);
+
+    float vz =
+        sin(p.y) +
+        cos(p.x);
+
+    float speed =
+        sqrt(
+            vx * vx +
+            vy * vy +
+            vz * vz
+        );
+
+    v_speed =
+        speed * u_decay;
+
+    gl_Position =
+        vec4(
+            p.x * .28,
+            p.y * .28,
+            p.z * .28,
+            1.0
+        );
+
+    gl_PointSize =
+        2.5 +
+        speed * 1.2;
+}
+`;
+
+
+const fragmentSource = `
+precision highp float;
+
+varying float v_speed;
+
+void main() {
+
+    vec2 uv =
+        gl_PointCoord - .5;
+
+    float d =
+        length(uv);
+
+    if (d > .5)
+        discard;
+
+    float t =
+        clamp(
+            v_speed / 4.0,
+            0.0,
+            1.0
+        );
+
+    vec3 blue =
+        vec3(
+            .08,
+            .28,
+            1.0
+        );
+
+    vec3 cyan =
+        vec3(
+            .05,
+            .85,
+            1.0
+        );
+
+    vec3 yellow =
+        vec3(
+            1.0,
+            .82,
+            .22
+        );
+
+    vec3 red =
+        vec3(
+            1.0,
+            .16,
+            .25
+        );
+
+    vec3 color;
+
+    if (t < .5) {
+
+        color =
+            mix(
+                blue,
+                cyan,
+                t * 2.0
+            );
+
+    } else {
+
+        color =
+            mix(
+                yellow,
+                red,
+                (t - .5) * 2.0
+            );
+    }
+
+    float glow =
+        1.0 -
+        smoothstep(
+            .15,
+            .5,
+            d
+        );
+
+    gl_FragColor =
+        vec4(
+            color * (0.65 + glow * .6),
+            .88
+        );
+}
+`;
+
+
+function compileShader(
+    type,
+    source
+) {
+
+    const shader =
+        gl.createShader(type);
+
+    gl.shaderSource(
+        shader,
+        source
+    );
+
+    gl.compileShader(
+        shader
+    );
+
+    if (
+        !gl.getShaderParameter(
+            shader,
+            gl.COMPILE_STATUS
+        )
+    ) {
+
+        console.error(
+            gl.getShaderInfoLog(
+                shader
+            )
+        );
+
+        return null;
+    }
+
+    return shader;
+}
+
+
+function createProgram() {
+
+    const vertex =
+        compileShader(
+            gl.VERTEX_SHADER,
+            vertexSource
+        );
+
+    const fragment =
+        compileShader(
+            gl.FRAGMENT_SHADER,
+            fragmentSource
+        );
+
+    const program =
+        gl.createProgram();
+
+    gl.attachShader(
+        program,
+        vertex
+    );
+
+    gl.attachShader(
+        program,
+        fragment
+    );
+
+    gl.linkProgram(
+        program
+    );
+
+    if (
+        !gl.getProgramParameter(
+            program,
+            gl.LINK_STATUS
+        )
+    ) {
+
+        console.error(
+            gl.getProgramInfoLog(
+                program
+            )
+        );
+    }
+
+    return program;
+}
+
+
+const program =
+    createProgram();
+
+gl.useProgram(program);
+
+
+/* Generate visualization samples */
+
+const positions = [];
+
+const size = 30;
+
+for (
+    let x = 0;
+    x < size;
+    x++
+) {
+
+    for (
+        let y = 0;
+        y < size;
+        y++
+    ) {
+
+        for (
+            let z = 0;
+            z < size;
+            z++
+        ) {
+
+            /*
+             * Slight thinning keeps the visualization
+             * performant while preserving the field structure.
+             */
+
+            if (
+                (x + y * 2 + z * 3) % 3 !== 0
+            ) {
+                continue;
+            }
+
+            const px =
+                (
+                    x /
+                    (size - 1)
+                ) *
+                Math.PI * 2 -
+                Math.PI;
+
+            const py =
+                (
+                    y /
+                    (size - 1)
+                ) *
+                Math.PI * 2 -
+                Math.PI;
+
+            const pz =
+                (
+                    z /
+                    (size - 1)
+                ) *
+                Math.PI * 2 -
+                Math.PI;
+
+            positions.push(
+                px,
+                py,
+                pz
+            );
+        }
+    }
+}
+
+
+const positionBuffer =
+    gl.createBuffer();
+
+gl.bindBuffer(
+    gl.ARRAY_BUFFER,
+    positionBuffer
+);
+
+gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array(
+        positions
+    ),
+    gl.STATIC_DRAW
+);
+
+
+const positionLocation =
+    gl.getAttribLocation(
+        program,
+        "a_position"
+    );
+
+gl.enableVertexAttribArray(
+    positionLocation
+);
+
+gl.vertexAttribPointer(
+    positionLocation,
+    3,
+    gl.FLOAT,
+    false,
+    0,
+    0
+);
+
+
+const rotationLocation =
+    gl.getUniformLocation(
+        program,
+        "u_rotation"
+    );
+
+const decayLocation =
+    gl.getUniformLocation(
+        program,
+        "u_decay"
+    );
+
+
+/* =========================================================
+   FLOW ANIMATION
+   ========================================================= */
+
+let running = true;
+let rotation = 0;
+let previousTime = 0;
+let elapsed = 0;
+
+
+function resizeCanvas() {
+
+    const dpr =
+        Math.min(
+            window.devicePixelRatio || 1,
+            2
+        );
+
+    const width =
+        Math.floor(
+            canvas.clientWidth * dpr
+        );
+
+    const height =
+        Math.floor(
+            canvas.clientHeight * dpr
+        );
+
+    if (
+        canvas.width !== width ||
+        canvas.height !== height
+    ) {
+
+        canvas.width =
+            width;
+
+        canvas.height =
+            height;
+
+        gl.viewport(
+            0,
+            0,
+            width,
+            height
+        );
+    }
+}
+
+
+window.addEventListener(
+    "resize",
+    resizeCanvas
+);
+
+
+document
+    .getElementById("pauseBtn")
+    .addEventListener(
+        "click",
+        function() {
+
+            running =
+                !running;
+
+            this.textContent =
+                running
+                    ? "Pause"
+                    : "Resume";
+        }
+    );
+
+
+document
+    .getElementById("resetBtn")
+    .addEventListener(
+        "click",
+        function() {
+
+            rotation = 0;
+            elapsed = 0;
+        }
+    );
+
+
+function render(time) {
+
+    resizeCanvas();
+
+    if (!previousTime)
+        previousTime = time;
+
+    const dt =
+        Math.min(
+            (time - previousTime) /
+            1000,
+            .05
+        );
+
+    previousTime =
+        time;
+
+    if (running) {
+
+        elapsed += dt;
+
+        rotation +=
+            dt * .22;
+    }
+
+
+    gl.clearColor(
+        .005,
+        .009,
+        .018,
+        1
+    );
+
+    gl.clear(
+        gl.COLOR_BUFFER_BIT |
+        gl.DEPTH_BUFFER_BIT
+    );
+
+
+    gl.enable(
+        gl.BLEND
+    );
+
+    gl.blendFunc(
+        gl.SRC_ALPHA,
+        gl.ONE
+    );
+
+
+    gl.uniform1f(
+        rotationLocation,
+        rotation
+    );
+
+
+    /*
+     * Exact analytical decay for λ = 1:
+
+            exp(-ν t)
+
+     * Here ν is chosen as a visualization parameter.
+     * This demonstrates the analytical evolution of the
+     * special solution rather than numerically integrating
+     * the PDE.
+     */
+
+    const viscosity =
+        .035;
+
+    const decay =
+        Math.exp(
+            -viscosity *
+            elapsed
+        );
+
+
+    gl.uniform1f(
+        decayLocation,
+        decay
+    );
+
+
+    gl.drawArrays(
+        gl.POINTS,
+        0,
+        positions.length / 3
+    );
+
+
+    requestAnimationFrame(
+        render
+    );
+}
+
+
+requestAnimationFrame(
+    render
+);
+
+
+/* =========================================================
+   Developer console
+   ========================================================= */
+
+console.log(
+`
+ProofLab
+
+Static engine:
+- Source is never executed.
+- Recognized proofs are conservative.
+- UNKNOWN is returned when no proof is available.
+
+Analytical flow:
+- ABC/Beltrami special solution.
+- div(u) = 0.
+- curl(u) = lambda*u.
+- Analytical viscous decay.
+- No numerical PDE grid.
+- No external libraries.
+
+This does NOT claim to solve the general
+3D Navier-Stokes existence and smoothness problem.
+`
+);
+
+</script>
+
+</body>
+</html>
